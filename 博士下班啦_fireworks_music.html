@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>博士下班啦 — 烟花</title>
+<style>
+  html,body{height:100%;margin:0;background:#000;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial;}
+  .center-text{
+    position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+    color:#fff;text-align:center;z-index:10;pointer-events:none;
+    font-size:calc(28px + 6vw);letter-spacing:4px;
+    text-shadow:0 2px 12px rgba(0,0,0,0.6),0 0 32px rgba(255,255,255,0.08);
+  }
+  .hint{
+    position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+    color:rgba(255,255,255,0.7);font-size:13px;z-index:11;
+    pointer-events:none;letter-spacing:1px;
+  }
+  canvas{display:block;}
+</style>
+</head>
+<body>
+
+<!-- 显示文字 -->
+<div class="center-text">博士下班啦</div>
+
+<!-- 提示 -->
+<div class="hint">点击屏幕再次绽放烟花 ✨</div>
+
+<!-- 音乐自动播放（微信会允许） -->
+<audio id="bgm" src="https://files.freemusicarchive.org/storage-freemusicarchive-org/music/no_curator/Focus_Music/Bossanova_Calm/Focus_Music_-_11_-_Shy.mp3"
+       autoplay loop></audio>
+
+<canvas id="c"></canvas>
+
+<script>
+/* 试图在微信环境激活音乐 */
+document.addEventListener('WeixinJSBridgeReady', function () {
+    var a = document.getElementById('bgm');
+    a.play();
+});
+
+/* 如果需要手势激活 */
+document.addEventListener('touchstart', function () {
+    var a = document.getElementById('bgm');
+    a.play();
+}, {once:true});
+
+(()=>{
+  const canvas=document.getElementById('c');
+  const ctx=canvas.getContext('2d');
+  let W=canvas.width=innerWidth;
+  let H=canvas.height=innerHeight;
+  const rand=(a,b)=>Math.random()*(b-a)+a;
+
+  window.addEventListener('resize',()=>{W=canvas.width=innerWidth;H=canvas.height=innerHeight;});
+
+  class P{
+    constructor(x,y,dx,dy,life,color){
+      this.x=x;this.y=y;this.dx=dx;this.dy=dy;
+      this.life=life;this.age=0;this.color=color;
+      this.size=rand(1.2,3.2);this.fade=rand(0.008,0.02);
+      this.gravity=0.04;
+    }
+    step(){this.age++;this.x+=this.dx;this.y+=this.dy;this.dy+=this.gravity;
+      this.dx*=0.995;this.dy*=0.995;this.size*=1-this.fade*0.6;}
+    draw(){
+      const t=Math.max(0,1-this.age/this.life);
+      ctx.globalAlpha=Math.min(1,t*1.2);
+      ctx.beginPath();ctx.fillStyle=this.color;
+      ctx.arc(this.x,this.y,Math.max(0.2,this.size),0,Math.PI*2);
+      ctx.fill();
+    }
+    alive(){return this.age<this.life&&this.size>0.2;}
+  }
+
+  let ps=[];
+
+  function explode(x,y,hue){
+    for(let i=0;i<120;i++){
+      const ang=rand(0,Math.PI*2);const sp=rand(2,7);
+      const dx=Math.cos(ang)*sp;const dy=Math.sin(ang)*sp;
+      const color=`hsl(${(hue+rand(-20,20))|0} 70% 60%)`;
+      ps.push(new P(x,y,dx,dy,rand(40,110),color));
+    }
+  }
+
+  function fire(){
+    const x=rand(W*0.2,W*0.8);
+    const y=H*0.2;
+    explode(x,y,Math.floor(rand(0,360)));
+  }
+
+  /* 自动烟花 */
+  setInterval(fire,1000);
+
+  /* 点击烟花 */
+  canvas.addEventListener('click',e=>{
+    explode(e.clientX,e.clientY,Math.floor(rand(0,360)));
+  });
+  canvas.addEventListener('touchstart',e=>{
+    const t=e.touches[0];
+    explode(t.clientX,t.clientY,Math.floor(rand(0,360)));
+  });
+
+  function loop(){
+    ctx.globalCompositeOperation='destination-out';
+    ctx.fillStyle='rgba(0,0,0,0.4)';
+    ctx.fillRect(0,0,W,H);
+    ctx.globalCompositeOperation='lighter';
+
+    for(let i=ps.length-1;i>=0;i--){
+      ps[i].step();ps[i].draw();
+      if(!ps[i].alive()) ps.splice(i,1);
+    }
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+</script>
+
+</body>
+</html>
